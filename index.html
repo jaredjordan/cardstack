@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#003a5c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="CardStack - Quick meeting prep on any device">
+<title>CardStack</title>
+<style>
+  :root {
+    --navy: #003a5c;
+    --navy-light: #00587a;
+    --accent: #d03027;
+    --accent-hover: #b82520;
+    --success: #2e7d32;
+    --success-bg: #e8f5e9;
+    --bg: #f4f5f7;
+    --card-bg: #ffffff;
+    --text: #1a1a2e;
+    --text-secondary: #4a5568;
+    --text-light: #6b7280;
+    --border: #e2e5ea;
+    --shadow-sm: 0 1px 4px rgba(0,0,0,0.06);
+    --shadow-md: 0 2px 12px rgba(0,0,0,0.08);
+    --shadow-lg: 0 8px 30px rgba(0,0,0,0.12);
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+  }
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  html { height: 100%; overflow: hidden; -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    background: var(--bg); color: var(--text); height: 100%; overflow: hidden;
+    -webkit-font-smoothing: antialiased; touch-action: manipulation;
+  }
+
+  /* ══════ SPLASH SCREEN ══════ */
+  #splash {
+    height: 100%; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: linear-gradient(145deg, var(--navy) 0%, #001a2e 100%);
+    color: #fff; padding: 28px; text-align: center;
+    transition: opacity 0.3s ease;
+  }
+  #splash.hidden { opacity: 0; pointer-events: none; position: fixed; inset: 0; z-index: -1; }
+
+  .splash-logo {
+    width: 80px; height: 80px; background: var(--accent); border-radius: 20px;
+    display: grid; place-items: center; font-size: 38px; margin-bottom: 22px;
+    box-shadow: 0 10px 40px rgba(208,48,39,0.35);
+  }
+  .splash-title { font-size: 34px; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 6px; }
+  .splash-tagline { font-size: 16px; color: rgba(255,255,255,0.65); margin-bottom: 32px; }
+
+  .splash-notice {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: var(--radius-md);
+    padding: 18px 22px;
+    max-width: 380px;
+    margin-bottom: 32px;
+    text-align: left;
+  }
+  .splash-notice-title {
+    font-size: 13px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.8px; color: rgba(255,255,255,0.5); margin-bottom: 10px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .splash-notice-item {
+    font-size: 14px; line-height: 1.6; color: rgba(255,255,255,0.85);
+    padding: 4px 0; display: flex; align-items: flex-start; gap: 10px;
+  }
+  .splash-notice-icon { flex-shrink: 0; margin-top: 2px; font-size: 16px; }
+
+  .splash-btn {
+    background: var(--accent); color: #fff; border: none;
+    padding: 16px 40px; border-radius: 14px; font-size: 17px;
+    font-weight: 700; cursor: pointer; transition: all 0.15s;
+    box-shadow: 0 4px 20px rgba(208,48,39,0.3);
+    font-family: inherit; letter-spacing: 0.2px;
+  }
+  .splash-btn:hover { background: var(--accent-hover); transform: translateY(-1px); box-shadow: 0 6px 28px rgba(208,48,39,0.4); }
+  .splash-btn:active { transform: scale(0.97); }
+
+  .splash-footer { position: absolute; bottom: 28px; font-size: 12px; color: rgba(255,255,255,0.25); }
+
+  /* ══════ APP SHELL ══════ */
+  #app { height: 100%; display: none; flex-direction: column; overflow: hidden; }
+  #app.active { display: flex; }
+
+  /* ══════ HEADER ══════ */
+  header {
+    background: var(--navy); color: #fff;
+    padding: calc(var(--safe-top) + 10px) calc(var(--safe-right) + 16px) 10px calc(var(--safe-left) + 16px);
+    flex-shrink: 0; z-index: 100;
+  }
+  .header-row {
+    display: flex; align-items: center; justify-content: space-between;
+    max-width: 800px; margin: 0 auto; gap: 10px;
+  }
+  .logo {
+    font-size: 18px; font-weight: 700; letter-spacing: -0.3px;
+    display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+  }
+  .logo-icon {
+    width: 28px; height: 28px; background: var(--accent); border-radius: 7px;
+    display: grid; place-items: center; font-size: 14px;
+  }
+  .btn-new {
+    background: var(--accent); color: #fff; border: none; padding: 9px 14px;
+    border-radius: var(--radius-sm); font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s; display: flex; align-items: center;
+    gap: 5px; flex-shrink: 0; white-space: nowrap;
+  }
+  .btn-new:hover { background: var(--accent-hover); }
+  .btn-new:active { transform: scale(0.97); }
+
+  /* ══════ SEARCH ══════ */
+  .search-wrap {
+    padding: 10px calc(var(--safe-right) + 16px) 6px calc(var(--safe-left) + 16px);
+    flex-shrink: 0; max-width: 832px; margin: 0 auto; width: 100%;
+  }
+  .search-box {
+    width: 100%; padding: 11px 14px 11px 40px;
+    border: 2px solid var(--border); border-radius: var(--radius-md); font-size: 15px;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='%236b7280' viewBox='0 0 24 24'%3E%3Cpath d='M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z'/%3E%3C/svg%3E") 12px center no-repeat;
+    outline: none; transition: border-color 0.2s; color: var(--text);
+  }
+  .search-box:focus { border-color: var(--navy); }
+
+  /* ══════ MAIN ══════ */
+  main {
+    flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;
+    padding: 4px calc(var(--safe-right) + 16px) calc(var(--safe-bottom) + 80px) calc(var(--safe-left) + 16px);
+  }
+  .main-inner { max-width: 800px; margin: 0 auto; }
+  .card-list { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+
+  .meeting-card {
+    background: var(--card-bg); border-radius: var(--radius-md); box-shadow: var(--shadow-md);
+    padding: 16px 18px; cursor: pointer; transition: all 0.12s ease;
+    border-left: 4px solid var(--navy); -webkit-tap-highlight-color: transparent;
+  }
+  .meeting-card:hover { box-shadow: var(--shadow-lg); }
+  .meeting-card:active { transform: scale(0.99); background: #f9fafb; }
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .card-name { font-size: 16px; font-weight: 700; color: var(--navy); line-height: 1.3; flex: 1; min-width: 0; }
+  .card-date { font-size: 12px; color: var(--text-light); white-space: nowrap; padding-top: 2px; }
+  .card-obj {
+    font-size: 14px; color: var(--text-secondary); margin-top: 4px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; line-height: 1.4;
+  }
+  .card-chips { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 10px; }
+  .chip { font-size: 11px; padding: 3px 9px; border-radius: 20px; font-weight: 600; background: var(--success-bg); color: var(--success); }
+  .count-badge { font-size: 13px; color: var(--text-light); font-weight: 600; padding: 4px 0; }
+  .empty-state { text-align: center; padding: 50px 20px; color: var(--text-light); }
+  .empty-state .icon { font-size: 44px; margin-bottom: 14px; }
+  .empty-state p { font-size: 15px; line-height: 1.6; }
+  .no-results { text-align: center; padding: 36px 20px; color: var(--text-light); font-size: 15px; }
+
+  /* ══════ FORM OVERLAY ══════ */
+  .overlay {
+    position: fixed; inset: 0; background: var(--bg); z-index: 200;
+    display: none; flex-direction: column; overflow: hidden;
+  }
+  .overlay.active { display: flex; animation: fadeSlide 0.2s ease; }
+  @keyframes fadeSlide { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+  .form-header {
+    background: var(--navy); color: #fff;
+    padding: calc(var(--safe-top) + 10px) calc(var(--safe-right) + 16px) 10px calc(var(--safe-left) + 16px);
+    flex-shrink: 0; z-index: 201;
+  }
+  .form-header-row {
+    max-width: 800px; margin: 0 auto; display: flex; align-items: center;
+    justify-content: space-between; gap: 8px;
+  }
+  .btn-back {
+    background: rgba(255,255,255,0.1); border: none; color: #fff; font-size: 14px;
+    cursor: pointer; padding: 8px 12px; border-radius: var(--radius-sm);
+    font-weight: 600; display: flex; align-items: center; gap: 4px;
+  }
+  .btn-back:hover { background: rgba(255,255,255,0.2); }
+  .form-actions { display: flex; gap: 6px; align-items: center; }
+  .btn-save {
+    background: var(--accent); color: #fff; border: none; padding: 9px 18px;
+    border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .btn-save:hover { background: var(--accent-hover); }
+  .btn-delete {
+    background: none; border: 1.5px solid rgba(255,255,255,0.4);
+    color: rgba(255,255,255,0.8); padding: 8px 14px; border-radius: var(--radius-sm);
+    font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .btn-delete:hover { border-color: var(--accent); color: #fff; background: var(--accent); }
+
+  .form-scroll {
+    flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 14px calc(var(--safe-right) + 16px) calc(var(--safe-bottom) + 80px) calc(var(--safe-left) + 16px);
+  }
+  .form-inner { max-width: 800px; margin: 0 auto; }
+
+  .fg { margin-bottom: 16px; }
+  .fg label {
+    display: block; font-size: 12px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.6px; color: var(--navy); margin-bottom: 5px;
+  }
+  .fg input, .fg textarea {
+    width: 100%; padding: 11px 13px; border: 2px solid var(--border);
+    border-radius: var(--radius-sm); font-size: 15px; font-family: inherit;
+    outline: none; transition: border-color 0.15s; color: var(--text); background: #fff;
+    -webkit-appearance: none;
+  }
+  .fg input:focus, .fg textarea:focus { border-color: var(--navy); }
+  .fg textarea { resize: vertical; min-height: 70px; line-height: 1.5; }
+
+  .section-card {
+    background: var(--card-bg); border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md); overflow: hidden; margin-bottom: 16px;
+  }
+  .section-title {
+    background: var(--navy); color: #fff; padding: 10px 16px; font-weight: 700;
+    font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .section-body { padding: 14px 16px; }
+  .section-body .fg:last-child { margin-bottom: 0; }
+
+  .pts { display: flex; flex-direction: column; gap: 7px; }
+  .pt-row { display: flex; align-items: center; gap: 8px; }
+  .pt-num {
+    width: 24px; height: 24px; background: var(--navy); color: #fff;
+    border-radius: 50%; display: grid; place-items: center; font-size: 11px;
+    font-weight: 700; flex-shrink: 0;
+  }
+  .pt-row input { flex: 1; padding: 10px 12px; }
+
+  /* ══════ TIMER ══════ */
+  .timer-bar {
+    background: var(--card-bg); border-radius: var(--radius-md); box-shadow: var(--shadow-md);
+    padding: 14px 18px; margin-bottom: 16px; display: flex; align-items: center;
+    justify-content: space-between; gap: 12px;
+  }
+  .timer-left { display: flex; align-items: center; gap: 10px; }
+  .timer-label {
+    font-size: 12px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.6px; color: var(--navy);
+  }
+  .timer-adjust {
+    display: flex; align-items: center; gap: 0;
+  }
+  .timer-adj-btn {
+    width: 36px; height: 36px; border: 2px solid var(--border); background: var(--bg);
+    color: var(--navy); font-size: 20px; font-weight: 700; cursor: pointer;
+    display: grid; place-items: center; transition: all 0.1s; font-family: inherit;
+    line-height: 1;
+  }
+  .timer-adj-btn:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+  .timer-adj-btn:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+  .timer-adj-btn:hover { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .timer-adj-btn:active { transform: scale(0.95); }
+  .timer-adj-btn:disabled { opacity: 0.3; cursor: default; }
+  .timer-adj-btn:disabled:hover { background: var(--bg); color: var(--navy); border-color: var(--border); }
+  .timer-display {
+    min-width: 56px; text-align: center; font-size: 22px; font-weight: 800;
+    font-variant-numeric: tabular-nums; color: var(--navy); padding: 4px 8px;
+    border-top: 2px solid var(--border); border-bottom: 2px solid var(--border);
+    background: #fff; height: 36px; display: grid; place-items: center; line-height: 1;
+  }
+  .timer-display.running { color: var(--accent); }
+  .timer-display.done { color: var(--success); animation: pulse 1s ease infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+  .timer-right { display: flex; gap: 6px; }
+  .timer-btn {
+    padding: 8px 16px; border-radius: var(--radius-sm); font-size: 13px;
+    font-weight: 700; cursor: pointer; border: none; transition: all 0.12s;
+    font-family: inherit;
+  }
+  .timer-btn-start { background: var(--navy); color: #fff; }
+  .timer-btn-start:hover { background: var(--navy-light); }
+  .timer-btn-start.active { background: var(--accent); }
+  .timer-btn-start.active:hover { background: var(--accent-hover); }
+  .timer-btn-reset {
+    background: none; border: 1.5px solid var(--border); color: var(--text-light);
+  }
+  .timer-btn-reset:hover { border-color: var(--navy); color: var(--navy); }
+
+  .timer-progress {
+    height: 4px; background: var(--border); border-radius: 2px; margin-top: 10px;
+    overflow: hidden;
+  }
+  .timer-progress-fill {
+    height: 100%; background: var(--navy); border-radius: 2px;
+    transition: width 1s linear; width: 100%;
+  }
+  .timer-progress-fill.running { background: var(--accent); }
+  .timer-progress-fill.done { background: var(--success); }
+
+  /* ══════ TOAST ══════ */
+  .toast {
+    position: fixed; bottom: calc(var(--safe-bottom) + 24px); left: 50%;
+    transform: translateX(-50%) translateY(100px); background: var(--navy);
+    color: #fff; padding: 12px 24px; border-radius: var(--radius-md);
+    font-size: 14px; font-weight: 600; box-shadow: var(--shadow-lg);
+    z-index: 999; transition: transform 0.3s ease; pointer-events: none; white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ══════ RESPONSIVE ══════ */
+  @media (orientation: landscape) and (max-height: 500px) {
+    header { padding-top: calc(var(--safe-top) + 6px); padding-bottom: 6px; }
+    .search-wrap { padding-top: 6px; padding-bottom: 2px; }
+    .search-box { padding: 8px 12px 8px 36px; font-size: 14px; }
+    .form-header { padding-top: calc(var(--safe-top) + 6px); padding-bottom: 6px; }
+    .form-scroll { padding-top: 8px; }
+    .section-body { padding: 10px 14px; }
+    .fg { margin-bottom: 10px; }
+    .fg input, .fg textarea { padding: 8px 11px; font-size: 14px; }
+    .fg textarea { min-height: 50px; }
+    .section-card { margin-bottom: 10px; }
+    .form-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    #splash { padding: 16px; }
+    .splash-logo { width: 50px; height: 50px; font-size: 24px; margin-bottom: 10px; border-radius: 12px; }
+    .splash-title { font-size: 24px; }
+    .splash-notice { padding: 12px 16px; margin-bottom: 16px; }
+    .splash-btn { padding: 12px 32px; font-size: 15px; }
+  }
+  @media (orientation: landscape) and (min-height: 501px) {
+    .form-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  }
+  @media (min-width: 900px) {
+    .card-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  }
+  @media (max-width: 380px) {
+    .logo { font-size: 16px; }
+    .btn-new { padding: 8px 10px; font-size: 13px; }
+    .card-name { font-size: 15px; }
+    .splash-title { font-size: 28px; }
+    .splash-notice { padding: 14px 16px; }
+    .splash-btn { padding: 14px 32px; font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════
+     SPLASH SCREEN
+     ══════════════════════════════════════════ -->
+<div id="splash">
+  <div class="splash-logo">&#9998;</div>
+  <div class="splash-title">CardStack</div>
+  <div class="splash-tagline">Meeting prep in 60 seconds.</div>
+
+  <div class="splash-notice">
+    <div class="splash-notice-title">&#128274; Before you start</div>
+    <div class="splash-notice-item">
+      <span class="splash-notice-icon">&#128241;</span>
+      <span>All your cards are stored <strong>locally on this device only</strong>. Nothing is sent to a server.</span>
+    </div>
+    <div class="splash-notice-item">
+      <span class="splash-notice-icon">&#128683;</span>
+      <span>Cards <strong>won't sync</strong> between devices. Each browser keeps its own data.</span>
+    </div>
+    <div class="splash-notice-item">
+      <span class="splash-notice-icon">&#128336;</span>
+      <span>Clearing your browser data will <strong>delete your cards</strong>. Bookmark this page to keep it handy.</span>
+    </div>
+  </div>
+
+  <button class="splash-btn" onclick="enterApp()">Got it &mdash; Let's go</button>
+  <div class="splash-footer">No account needed. No data leaves your device.</div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     MAIN APP
+     ══════════════════════════════════════════ -->
+<div id="app">
+  <header>
+    <div class="header-row">
+      <div class="logo"><div class="logo-icon">&#9998;</div> CardStack</div>
+      <button class="btn-new" onclick="openNew()" aria-label="Create new card">&#43; New Card</button>
+    </div>
+  </header>
+
+  <div class="search-wrap">
+    <input type="search" class="search-box" id="searchInput"
+           placeholder="Search meetings, people, topics..."
+           oninput="renderList()" aria-label="Search meeting cards">
+  </div>
+
+  <main>
+    <div class="main-inner">
+      <div class="count-badge" id="countBadge"></div>
+      <div class="card-list" id="cardList"></div>
+    </div>
+  </main>
+
+  <!-- FORM -->
+  <div class="overlay" id="formOverlay" role="dialog" aria-label="Meeting card form">
+    <div class="form-header">
+      <div class="form-header-row">
+        <button class="btn-back" onclick="closeForm()">&#8592; Back</button>
+        <div class="form-actions">
+          <button class="btn-delete" id="deleteBtn" onclick="deleteCard()" style="display:none">Delete</button>
+          <button class="btn-save" onclick="saveCard()">Save</button>
+        </div>
+      </div>
+    </div>
+    <div class="form-scroll">
+      <div class="form-inner">
+        <div class="fg">
+          <label for="f_name">Meeting Name</label>
+          <input type="text" id="f_name" placeholder="e.g. Q1 Planning Sync" autocomplete="off" maxlength="200">
+        </div>
+        <div class="fg">
+          <label for="f_date">Date</label>
+          <input type="date" id="f_date">
+        </div>
+        <!-- TIMER -->
+        <div class="timer-bar" id="timerBar">
+          <div class="timer-left">
+            <div class="timer-label">&#9202; Timer</div>
+            <div class="timer-adjust">
+              <button class="timer-adj-btn" onclick="adjustTimer(-1)" id="timerDown" aria-label="Decrease 1 minute">&minus;</button>
+              <div class="timer-display" id="timerDisplay">5:00</div>
+              <button class="timer-adj-btn" onclick="adjustTimer(1)" id="timerUp" aria-label="Increase 1 minute">+</button>
+            </div>
+          </div>
+          <div class="timer-right">
+            <button class="timer-btn timer-btn-reset" onclick="resetTimer()">Reset</button>
+            <button class="timer-btn timer-btn-start" id="timerStartBtn" onclick="toggleTimer()">Start</button>
+          </div>
+        </div>
+        <div class="timer-progress" id="timerProgress" style="display:none;">
+          <div class="timer-progress-fill" id="timerFill"></div>
+        </div>
+
+        <div class="form-columns">
+          <div class="section-card">
+            <div class="section-title">&#128196; Front of Card</div>
+            <div class="section-body">
+              <div class="fg">
+                <label for="f_objective">Objective</label>
+                <textarea id="f_objective" rows="2" placeholder="What's the purpose of this meeting?" maxlength="2000"></textarea>
+              </div>
+              <div class="fg">
+                <label>Talking Points</label>
+                <div class="pts">
+                  <div class="pt-row"><div class="pt-num">1</div><input type="text" id="f_p1" placeholder="First point" maxlength="500"></div>
+                  <div class="pt-row"><div class="pt-num">2</div><input type="text" id="f_p2" placeholder="Second point" maxlength="500"></div>
+                  <div class="pt-row"><div class="pt-num">3</div><input type="text" id="f_p3" placeholder="Third point" maxlength="500"></div>
+                  <div class="pt-row"><div class="pt-num">4</div><input type="text" id="f_p4" placeholder="Fourth point" maxlength="500"></div>
+                  <div class="pt-row"><div class="pt-num">5</div><input type="text" id="f_p5" placeholder="Fifth point" maxlength="500"></div>
+                </div>
+              </div>
+              <div class="fg">
+                <label for="f_outcome">Desired Outcome</label>
+                <textarea id="f_outcome" rows="2" placeholder="What does success look like?" maxlength="2000"></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="section-card">
+            <div class="section-title">&#128203; Back of Card</div>
+            <div class="section-body">
+              <div class="fg">
+                <label for="f_nextsteps">Next Steps</label>
+                <textarea id="f_nextsteps" rows="3" placeholder="Action items after the meeting..." maxlength="2000"></textarea>
+              </div>
+              <div class="fg">
+                <label for="f_questions">Questions</label>
+                <textarea id="f_questions" rows="3" placeholder="Things to ask or clarify..." maxlength="2000"></textarea>
+              </div>
+              <div class="fg">
+                <label for="f_relationships">Relationships</label>
+                <textarea id="f_relationships" rows="2" placeholder="Key people, stakeholders..." maxlength="1000"></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  'use strict';
+
+  let cards = [];
+  let editingId = null;
+  let db = null;
+
+  const $ = id => document.getElementById(id);
+  const FIELDS = ['f_name','f_date','f_objective','f_p1','f_p2','f_p3','f_p4','f_p5','f_outcome','f_nextsteps','f_questions','f_relationships'];
+
+  // ═══════════════════════════════════════════
+  // SPLASH SCREEN
+  // ═══════════════════════════════════════════
+  const SEEN_KEY = 'cardstack_splash_seen';
+
+  window.enterApp = function() {
+    try { localStorage.setItem(SEEN_KEY, '1'); } catch {}
+    $('splash').classList.add('hidden');
+    $('app').classList.add('active');
+  };
+
+  function checkSplash() {
+    try {
+      if (localStorage.getItem(SEEN_KEY) === '1') {
+        $('splash').style.display = 'none';
+        $('app').classList.add('active');
+        return;
+      }
+    } catch {}
+    // Show splash (default state)
+  }
+
+  // ═══════════════════════════════════════════
+  // INDEXEDDB
+  // ═══════════════════════════════════════════
+  function initDB() {
+    return new Promise(resolve => {
+      try {
+        const req = indexedDB.open('CardStackDB', 1);
+        req.onupgradeneeded = e => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains('cards')) d.createObjectStore('cards', { keyPath: 'id' });
+        };
+        req.onsuccess = e => { db = e.target.result; resolve(); };
+        req.onerror = () => { console.warn('IndexedDB unavailable — using in-memory storage'); resolve(); };
+      } catch { resolve(); }
+    });
+  }
+
+  function loadCards() {
+    if (!db) { renderList(); return; }
+    const tx = db.transaction('cards', 'readonly');
+    const req = tx.objectStore('cards').getAll();
+    req.onsuccess = () => { cards = req.result || []; sortCards(); renderList(); };
+    req.onerror = () => renderList();
+  }
+
+  function persist() {
+    if (!db) return;
+    try {
+      const tx = db.transaction('cards', 'readwrite');
+      const store = tx.objectStore('cards');
+      store.clear();
+      cards.forEach(c => store.put(c));
+    } catch (err) { console.error('Save failed:', err); }
+  }
+
+  function sortCards() {
+    cards.sort((a, b) => {
+      const da = a.date ? new Date(a.date + 'T00:00:00') : new Date(0);
+      const db2 = b.date ? new Date(b.date + 'T00:00:00') : new Date(0);
+      return db2 - da;
+    });
+  }
+
+  // ═══════════════════════════════════════════
+  // RENDER
+  // ═══════════════════════════════════════════
+  function renderList() {
+    const q = $('searchInput').value.toLowerCase().trim();
+    let filtered = cards;
+    if (q) {
+      const terms = q.split(/\s+/);
+      filtered = cards.filter(c => {
+        const blob = [c.name, c.objective, c.outcome, c.nextsteps, c.questions, c.relationships,
+                      c.p1, c.p2, c.p3, c.p4, c.p5, c.date].join(' ').toLowerCase();
+        return terms.every(t => blob.includes(t));
+      });
+    }
+
+    $('countBadge').textContent = filtered.length ? `${filtered.length} card${filtered.length > 1 ? 's' : ''}` : '';
+
+    if (!cards.length) {
+      $('cardList').innerHTML = '<div class="empty-state"><div class="icon">&#128221;</div><p><strong>No meeting cards yet.</strong><br>Tap <strong>+ New Card</strong> to prep for your next meeting.</p></div>';
+      return;
+    }
+    if (!filtered.length) {
+      $('cardList').innerHTML = `<div class="no-results">No cards match &ldquo;${esc(q)}&rdquo;</div>`;
+      return;
+    }
+
+    $('cardList').innerHTML = filtered.map(c => {
+      const pts = [c.p1, c.p2, c.p3, c.p4, c.p5].filter(Boolean).length;
+      const chips = [];
+      if (pts) chips.push(`${pts} point${pts > 1 ? 's' : ''}`);
+      if (c.nextsteps) chips.push('Next Steps');
+      if (c.questions) chips.push('Questions');
+      if (c.relationships) chips.push('Relationships');
+      return `<div class="meeting-card" onclick="openEdit('${c.id}')" tabindex="0" role="button">
+        <div class="card-top">
+          <div class="card-name">${esc(c.name || 'Untitled Meeting')}</div>
+          <div class="card-date">${fmtDate(c.date)}</div>
+        </div>
+        ${c.objective ? `<div class="card-obj">${esc(c.objective)}</div>` : ''}
+        ${chips.length ? `<div class="card-chips">${chips.map(t => `<span class="chip">${t}</span>`).join('')}</div>` : ''}
+      </div>`;
+    }).join('');
+  }
+
+  // ═══════════════════════════════════════════
+  // TIMER
+  // ═══════════════════════════════════════════
+  let timerMinutes = 5;          // preset
+  let timerSeconds = 0;
+  let timerTotal = 5 * 60;       // total seconds for progress bar
+  let timerRemaining = 5 * 60;
+  let timerInterval = null;
+  let timerRunning = false;
+
+  window.adjustTimer = function(delta) {
+    if (timerRunning) return;
+    timerMinutes = Math.max(1, Math.min(30, timerMinutes + delta));
+    timerSeconds = 0;
+    timerTotal = timerMinutes * 60;
+    timerRemaining = timerTotal;
+    updateTimerDisplay();
+    $('timerDown').disabled = timerMinutes <= 1;
+    $('timerUp').disabled = timerMinutes >= 30;
+    $('timerProgress').style.display = 'none';
+  };
+
+  window.toggleTimer = function() {
+    if (timerRunning) {
+      // Pause
+      clearInterval(timerInterval);
+      timerRunning = false;
+      $('timerStartBtn').textContent = 'Resume';
+      $('timerStartBtn').classList.remove('active');
+    } else {
+      // Start / Resume
+      if (timerRemaining <= 0) { resetTimer(); return; }
+      timerRunning = true;
+      $('timerStartBtn').textContent = 'Pause';
+      $('timerStartBtn').classList.add('active');
+      $('timerDown').disabled = true;
+      $('timerUp').disabled = true;
+      $('timerProgress').style.display = 'block';
+      timerInterval = setInterval(() => {
+        timerRemaining--;
+        if (timerRemaining <= 0) {
+          timerRemaining = 0;
+          clearInterval(timerInterval);
+          timerRunning = false;
+          $('timerStartBtn').textContent = 'Done';
+          $('timerStartBtn').classList.remove('active');
+          $('timerDisplay').classList.remove('running');
+          $('timerDisplay').classList.add('done');
+          $('timerFill').classList.remove('running');
+          $('timerFill').classList.add('done');
+          toast('Time is up!');
+          // Try vibrate on mobile
+          if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+        }
+        updateTimerDisplay();
+      }, 1000);
+    }
+    updateTimerDisplay();
+  };
+
+  window.resetTimer = function() {
+    clearInterval(timerInterval);
+    timerRunning = false;
+    timerSeconds = 0;
+    timerRemaining = timerMinutes * 60;
+    timerTotal = timerMinutes * 60;
+    $('timerStartBtn').textContent = 'Start';
+    $('timerStartBtn').classList.remove('active');
+    $('timerDisplay').classList.remove('running', 'done');
+    $('timerFill').classList.remove('running', 'done');
+    $('timerFill').style.width = '100%';
+    $('timerProgress').style.display = 'none';
+    $('timerDown').disabled = timerMinutes <= 1;
+    $('timerUp').disabled = timerMinutes >= 30;
+    updateTimerDisplay();
+  };
+
+  function updateTimerDisplay() {
+    const m = Math.floor(timerRemaining / 60);
+    const s = timerRemaining % 60;
+    $('timerDisplay').textContent = m + ':' + String(s).padStart(2, '0');
+    if (timerRunning) {
+      $('timerDisplay').classList.add('running');
+      $('timerDisplay').classList.remove('done');
+      $('timerFill').classList.add('running');
+      $('timerFill').classList.remove('done');
+    }
+    // Progress bar
+    const pct = timerTotal > 0 ? (timerRemaining / timerTotal) * 100 : 0;
+    $('timerFill').style.width = pct + '%';
+  }
+
+  // ═══════════════════════════════════════════
+  // FORM
+  // ═══════════════════════════════════════════
+  window.openNew = function() {
+    editingId = null;
+    clearForm();
+    resetTimer();
+    $('f_date').value = today();
+    $('deleteBtn').style.display = 'none';
+    $('formOverlay').classList.add('active');
+    setTimeout(() => $('f_name').focus(), 100);
+  };
+
+  window.openEdit = function(id) {
+    const c = cards.find(x => x.id === id);
+    if (!c) return;
+    editingId = id;
+    $('f_name').value = c.name || '';
+    $('f_date').value = c.date || '';
+    $('f_objective').value = c.objective || '';
+    $('f_p1').value = c.p1 || ''; $('f_p2').value = c.p2 || '';
+    $('f_p3').value = c.p3 || ''; $('f_p4').value = c.p4 || '';
+    $('f_p5').value = c.p5 || '';
+    $('f_outcome').value = c.outcome || '';
+    $('f_nextsteps').value = c.nextsteps || '';
+    $('f_questions').value = c.questions || '';
+    $('f_relationships').value = c.relationships || '';
+    $('deleteBtn').style.display = 'inline-block';
+    $('formOverlay').classList.add('active');
+  };
+
+  window.closeForm = function() {
+    $('formOverlay').classList.remove('active');
+    editingId = null;
+    resetTimer();
+  };
+
+  window.saveCard = function() {
+    const name = $('f_name').value.trim();
+    const objective = $('f_objective').value.trim();
+    if (!name && !objective) {
+      $('f_name').style.borderColor = 'var(--accent)';
+      $('f_name').focus();
+      toast('Enter a meeting name or objective');
+      setTimeout(() => $('f_name').style.borderColor = '', 2000);
+      return;
+    }
+    const data = {
+      id: editingId || uid(), name, date: $('f_date').value, objective,
+      p1: $('f_p1').value.trim(), p2: $('f_p2').value.trim(),
+      p3: $('f_p3').value.trim(), p4: $('f_p4').value.trim(),
+      p5: $('f_p5').value.trim(), outcome: $('f_outcome').value.trim(),
+      nextsteps: $('f_nextsteps').value.trim(), questions: $('f_questions').value.trim(),
+      relationships: $('f_relationships').value.trim(), updated: Date.now(),
+    };
+    if (editingId) {
+      const idx = cards.findIndex(c => c.id === editingId);
+      if (idx >= 0) cards[idx] = data;
+    } else { cards.unshift(data); }
+    sortCards(); persist(); closeForm(); renderList();
+    toast(editingId ? 'Card updated' : 'Card saved');
+  };
+
+  window.deleteCard = function() {
+    if (!editingId || !confirm('Delete this meeting card?')) return;
+    cards = cards.filter(c => c.id !== editingId);
+    persist(); closeForm(); renderList(); toast('Card deleted');
+  };
+
+  function clearForm() { FIELDS.forEach(id => $(id).value = ''); }
+
+  // ═══════════════════════════════════════════
+  // HELPERS
+  // ═══════════════════════════════════════════
+  function uid() { return 'cs_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8); }
+  function today() { return new Date().toISOString().slice(0, 10); }
+  function fmtDate(d) {
+    if (!d) return '';
+    try { return new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
+    catch { return d; }
+  }
+  function esc(s) {
+    if (!s) return '';
+    const el = document.createElement('span');
+    el.textContent = s; return el.innerHTML;
+  }
+  function toast(msg) {
+    $('toast').textContent = msg;
+    $('toast').classList.add('show');
+    setTimeout(() => $('toast').classList.remove('show'), 2200);
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && $('formOverlay').classList.contains('active')) closeForm();
+  });
+
+  function onViewportChange() {
+    document.documentElement.style.setProperty('--vh', window.innerHeight * 0.01 + 'px');
+  }
+  window.addEventListener('resize', onViewportChange);
+  window.addEventListener('orientationchange', () => setTimeout(onViewportChange, 150));
+  onViewportChange();
+
+  // ═══════════════════════════════════════════
+  // INIT
+  // ═══════════════════════════════════════════
+  checkSplash();
+  initDB().then(loadCards);
+})();
+</script>
+</body>
+</html>
